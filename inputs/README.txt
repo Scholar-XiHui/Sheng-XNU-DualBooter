@@ -1,0 +1,1 @@
+stock-boot.img: dump of the active slot boot_b from the target Xiaomi Pad 6S Pro (sheng), system OS3.0.306.0.WNXCNXM. Sliced to the Android boot v4 length (47583232 bytes). sha256 d7e9aebf693bb3f9d01cb64da558688b8888454c1e82ffb2f79df803c2112bfc

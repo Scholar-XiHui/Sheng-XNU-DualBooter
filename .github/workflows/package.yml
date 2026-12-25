@@ -373,6 +373,10 @@ jobs:
           WORK_DIR: ${{ steps.refs.outputs.work_dir }}
           PATCH_REPORT: ${{ runner.temp }}/unixnu-patch.json
         run: |
+          if [ -f inputs/stock-boot.img ]; then
+            STOCK_BOOT="inputs/stock-boot.img"
+            echo "using repository-provided stock boot image: $STOCK_BOOT"
+          fi
           STOCK_BOOT="device/.cache/firmware/sheng/porting-inputs/boot.img"
           if [ ! -f "$STOCK_BOOT" ]; then
             STOCK_BOOT=$(find device/.cache/firmware -name boot.img -print -quit 2>/dev/null || true)
@@ -386,6 +390,27 @@ jobs:
             --selector firmware/selector/build/selector.bin \
             --output-dir dualboot-images \
             --patch-report "$PATCH_REPORT"
+
+      - name: build unixnu root image
+        if: inputs.os == 'macos'
+        env:
+          PART_GIB: ${{ inputs.macos_partition_gib }}
+        run: |
+          python3 tools/make_unixnu_root.py \
+            --unixnu "$GITHUB_WORKSPACE/UniXNU" \
+            --device "$GITHUB_WORKSPACE/device" \
+            --os macos-27 \
+            --partition-gib "$PART_GIB" \
+            --output "$GITHUB_WORKSPACE/unixnu-root.img"
+
+      - name: unixnu root image
+        if: inputs.os == 'macos'
+        uses: actions/upload-artifact@v4
+        with:
+          name: unixnu-root-${{ inputs.macos_partition_gib }}gi
+          retention-days: 1
+          if-no-files-found: error
+          path: unixnu-root.img
 
       - name: dual-boot images
         uses: actions/upload-artifact@v4
