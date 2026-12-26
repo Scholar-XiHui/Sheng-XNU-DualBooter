@@ -31,6 +31,10 @@ on:
         description: "UniXNU core ref (empty: match this branch if it exists on UniXNU/UniXNU, else main)"
         type: string
         default: ""
+      nativemetal_ref:
+        description: "NativeMetal ref (empty: match branch or main)"
+        type: string
+        default: ""
       init_data:
         description: "Create a NEW installation seed if no saved seed exists (macos / iPadOS 27)"
         type: boolean
@@ -75,6 +79,7 @@ jobs:
         id: refs
         env:
           INPUT_UNIXNU_REF: ${{ inputs.unixnu_ref }}
+          INPUT_NATIVEMETAL_REF: ${{ inputs.nativemetal_ref }}
           BRANCH_NAME: ${{ github.ref_name }}
           OS_INPUT: ${{ inputs.os }}
           PAGE_INPUT: ${{ inputs.page_size }}
@@ -93,7 +98,7 @@ jobs:
             fi
           }
           UNIXNU_REF=$(resolve_ref "UniXNU/UniXNU" "$INPUT_UNIXNU_REF")
-          NATIVEMETAL_REF=$(resolve_ref "UniXNU/NativeMetal" "")
+          NATIVEMETAL_REF=$(resolve_ref "UniXNU/NativeMetal" "$INPUT_NATIVEMETAL_REF")
           EFFECTIVE_PAGE="$PAGE_INPUT"
           case "$OS_INPUT" in
             macos)
@@ -130,11 +135,11 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@v4
-      - name: Check out UniXNU-sheng v1.0.0
+      - name: Check out UniXNU-sheng main (latest test)
         uses: actions/checkout@v4
         with:
           repository: UniXNU/UniXNU-sheng
-          ref: v1.0.0
+          ref: 82b9ecf61bb4509fd69581cc8e160cc4a2e81272
           path: device
           submodules: recursive
       - uses: actions/checkout@v4
