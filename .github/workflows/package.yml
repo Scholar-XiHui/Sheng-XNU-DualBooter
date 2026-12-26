@@ -307,6 +307,13 @@ jobs:
               raise SystemExit('No saved seed. Supply the ORIGINAL seed for an existing installation, or select init_data for a FIRST installation')
           PY
 
+      - name: restore firmware inputs cache
+        run: |
+          mkdir -p device/.cache/firmware/sheng
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/firmware-inputs-v1.tar.gz" "https://github.com/treon0417-dotcom/Sheng-XNU-DualBooter/releases/download/fw-inputs-v1/firmware-inputs-v1.tar.gz"
+          echo "39e2aef13b04aff149ee51621086063dce15cb1e61eb473225da451d236de721  $RUNNER_TEMP/firmware-inputs-v1.tar.gz" | shasum -a 256 -c -
+          tar -xzf "$RUNNER_TEMP/firmware-inputs-v1.tar.gz" -C device/.cache/firmware/sheng
+          test -f device/.cache/firmware/sheng/porting-inputs.json
       - name: package
         working-directory: device
         env:
