@@ -173,6 +173,30 @@ jobs:
           fi
           python3 tools/patch_unixnu_sheng.py "${args[@]}"
 
+      - name: add sheng-data-persist boot arg for macOS
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("device/board.toml")
+          lines = p.read_text().splitlines(keepends=True)
+          section = ""
+          target = None
+          for i, line in enumerate(lines):
+              stripped = line.strip()
+              if stripped.startswith("["):
+                  section = stripped
+              if section == '["os_overrides"."macos-27.3-26C5035r"."payload"]' and '"kernel_args"' in line:
+                  target = i
+                  break
+          if target is None:
+              raise SystemExit("macOS kernel_args line not found")
+          if '"sheng-data-persist=2"' not in lines[target]:
+              lines[target] = lines[target].replace('"data-persist=2"', '"data-persist=2", "sheng-data-persist=2"', 1)
+              p.write_text("".join(lines))
+          if 'sheng-data-persist=2' not in p.read_text():
+              raise SystemExit("patch failed")
+          print("patched sheng-data-persist=2 for macOS")
+          PY
       - name: select Xcode
         run: |
           XCODE_DEV=""
@@ -380,15 +404,18 @@ jobs:
           WORK_DIR: ${{ steps.refs.outputs.work_dir }}
           PATCH_REPORT: ${{ runner.temp }}/unixnu-patch.json
         run: |
-          if [ -f inputs/stock-boot.img ]; then
-            STOCK_BOOT="inputs/stock-boot.img"
-            echo "using repository-provided stock boot image: $STOCK_BOOT"
-          fi
           STOCK_BOOT="device/.cache/firmware/sheng/porting-inputs/boot.img"
           if [ ! -f "$STOCK_BOOT" ]; then
             STOCK_BOOT=$(find device/.cache/firmware -name boot.img -print -quit 2>/dev/null || true)
           fi
+          if [ -f inputs/stock-boot.img ]; then
+            STOCK_BOOT="inputs/stock-boot.img"
+            echo "using repository-provided stock boot image: $STOCK_BOOT"
+          fi
           [ -f "$STOCK_BOOT" ] || { echo "stock boot.img not found under device/.cache/firmware" >&2; exit 1; }
+          BOOT_SHA=$(shasum -a 256 "$STOCK_BOOT" | cut -d' ' -f1)
+          echo "stock boot sha256: $BOOT_SHA"
+          [ "$BOOT_SHA" = "d7e9aebf693bb3f9d01cb64da558688b8888454c1e82ffb2f79df803c2112bfc" ] || { echo "unexpected stock boot sha256" >&2; exit 1; }
           LLVM_BIN="$(brew --prefix llvm)/bin"
           make -C . selector LLVM_BIN="$LLVM_BIN" AARCH64_CC="$LLVM_BIN/clang"
           python3 tools/build_dualboot_images.py \
