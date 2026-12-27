@@ -66,8 +66,7 @@ concurrency:
 
 jobs:
   package:
-    # Intel pool avoids the long arm64 runner queue; image is macOS 26 with Xcode 26.6.
-    runs-on: macos-26-intel
+    runs-on: macos-26
     timeout-minutes: 360
     env:
       HOMEBREW_NO_AUTO_UPDATE: 1
