@@ -213,13 +213,23 @@ jobs:
           grep -q 'native_aks_caller_uid' "$GITHUB_WORKSPACE/device/package/KeyStoreProbe.cpp"
           grep -q 'native_aks_user_passcode_kernel' "$GITHUB_WORKSPACE/UniXNU/drivers/AppleKeyStoreState/NativeKeyStoreEvents.cpp"
           grep -q 'setUserPasscode' "$GITHUB_WORKSPACE/UniXNU/drivers/AppleKeyStoreState/NativeKeyStoreKeybag.h"
+      - name: restore cached Linux toolchain
+        id: linux-tools-restore
+        uses: actions/cache/restore@v4
+        with:
+          path: /home/runner/unixnu-linux
+          key: unixnu-linux-toolchain-v1-${{ hashFiles('UniXNU/scripts/linux/setup-toolchain.py', 'UniXNU/scripts/linux/llvm-xnu-builtin-type.patch') }}
+
       - name: Linux build toolchain
         run: |
           set -euo pipefail
           # The supported Linux cross-build path: clang with XNU builtins,
           # cctools-port ld64, lzfse, xcrun/plutil/codesign shims, mtools, dtc.
-          sudo python3 UniXNU/scripts/linux/setup-toolchain.py -j "$(nproc)"
-          UniXNU/scripts/linux/setup-toolchain.py --check
+          TOOLCHAIN_ROOT="$HOME/unixnu-linux"
+          echo "UNIXNU_TOOLCHAIN=$TOOLCHAIN_ROOT" >> "$GITHUB_ENV"
+          export UNIXNU_TOOLCHAIN="$TOOLCHAIN_ROOT"
+          sudo python3 UniXNU/scripts/linux/setup-toolchain.py "$TOOLCHAIN_ROOT" -j "$(nproc)"
+          UniXNU/scripts/linux/setup-toolchain.py --check "$TOOLCHAIN_ROOT"
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends llvm lld unifdef zstd
           if ! command -v rustup >/dev/null 2>&1; then
@@ -241,13 +251,18 @@ jobs:
           rustup default "$RUST_CHANNEL"
           TOOLCHAIN_DIR="$(pwd)/uefi-toolchain"
           mkdir -p "$TOOLCHAIN_DIR"
-          ln -sf /opt/unixnu-linux/llvm/bin/clang "$TOOLCHAIN_DIR/clang"
-          for name in llvm-lib llvm-rc llvm-nm llvm-objcopy lld-link; do
-            src="$(command -v "$name" || true)"
-            [ -n "$src" ] || src="/opt/unixnu-linux/llvm/bin/$name"
+          # The kernel uses the patched clang-24 above. EDK II's CLANGPDB
+          # validates that its clang and lld-link have the same major version,
+          # so use Ubuntu's matched LLVM 21 tools for the UEFI firmware only.
+          LLVM_TOOLS_BIN="$(dirname "$(readlink -f "$(command -v lld-link)")")"
+          echo "LLVM_TOOLS_BIN=$LLVM_TOOLS_BIN"
+          for name in clang llvm-lib llvm-rc llvm-nm llvm-objcopy lld-link; do
+            src="$LLVM_TOOLS_BIN/$name"
             [ -x "$src" ] || { echo "missing LLVM tool: $name" >&2; exit 1; }
             ln -sf "$src" "$TOOLCHAIN_DIR/$name"
           done
+          "$TOOLCHAIN_DIR/clang" --version | head -n 1
+          "$TOOLCHAIN_DIR/lld-link" --version | head -n 1
           {
             echo "CLANG_BIN=$TOOLCHAIN_DIR/"
             echo "NATIVE_METAL_DIR=$(pwd)/NativeMetal"
@@ -259,6 +274,13 @@ jobs:
           for t in lld-link llvm-lib llvm-rc llvm-nm llvm-objcopy; do
             [ -x "$TOOLCHAIN_DIR/$t" ] || { echo "missing LLVM tool: $t" >&2; exit 1; }
           done
+
+      - name: save cached Linux toolchain
+        if: steps.linux-tools-restore.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: /home/runner/unixnu-linux
+          key: unixnu-linux-toolchain-v1-${{ hashFiles('UniXNU/scripts/linux/setup-toolchain.py', 'UniXNU/scripts/linux/llvm-xnu-builtin-type.patch') }}
 
       - name: platform seed
         id: seed-key
