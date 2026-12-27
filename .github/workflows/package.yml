@@ -443,7 +443,7 @@ jobs:
           BOOT_SHA=$(shasum -a 256 "$STOCK_BOOT" | cut -d' ' -f1)
           echo "stock boot sha256: $BOOT_SHA"
           [ "$BOOT_SHA" = "4156a2369f78bc5df61b6a521b07a508dedf20d5e63c207d30986ae37df3eaea" ] || { echo "unexpected stock boot sha256" >&2; exit 1; }
-          LLVM_BIN="$(brew --prefix llvm)/bin"
+          LLVM_BIN="$(dirname "$(readlink -f "$(command -v clang)")")"
           make -C . selector LLVM_BIN="$LLVM_BIN" AARCH64_CC="$LLVM_BIN/clang"
           python3 tools/build_dualboot_images.py \
             --boot-dir "$WORK_DIR/boot" \
