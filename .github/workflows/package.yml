@@ -93,7 +93,9 @@ jobs:
             fi
           }
           UNIXNU_REF=$(resolve_ref "UniXNU/UniXNU" "$INPUT_UNIXNU_REF")
-          NATIVEMETAL_REF=$(resolve_ref "UniXNU/NativeMetal" "")
+          # Keep the NativeMetal graph used by the verified v1.0.0 + treon build;
+          # upstream main later added iOS-only GPU features after this release.
+          NATIVEMETAL_REF=13fdbead63070f54d7f0a95dfbbac80874fc1c81
           EFFECTIVE_PAGE="$PAGE_INPUT"
           case "$OS_INPUT" in
             macos)
