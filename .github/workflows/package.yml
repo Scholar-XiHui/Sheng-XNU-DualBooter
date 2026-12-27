@@ -398,6 +398,12 @@ jobs:
             ${{ steps.refs.outputs.work_dir }}/kernel/kernel.macho
             ${{ steps.refs.outputs.work_dir }}/package.manifest.json
 
+      - name: prepare matched HyperOS CN303 boot image
+        run: |
+          set -euo pipefail
+          gzip -dc inputs/stock-boot.img.gz > inputs/stock-boot.img
+          echo "4156a2369f78bc5df61b6a521b07a508dedf20d5e63c207d30986ae37df3eaea  inputs/stock-boot.img" | shasum -a 256 -c -
+
       - name: build dual-boot boot images
         id: dualboot
         env:
@@ -415,7 +421,7 @@ jobs:
           [ -f "$STOCK_BOOT" ] || { echo "stock boot.img not found under device/.cache/firmware" >&2; exit 1; }
           BOOT_SHA=$(shasum -a 256 "$STOCK_BOOT" | cut -d' ' -f1)
           echo "stock boot sha256: $BOOT_SHA"
-          [ "$BOOT_SHA" = "d7e9aebf693bb3f9d01cb64da558688b8888454c1e82ffb2f79df803c2112bfc" ] || { echo "unexpected stock boot sha256" >&2; exit 1; }
+          [ "$BOOT_SHA" = "4156a2369f78bc5df61b6a521b07a508dedf20d5e63c207d30986ae37df3eaea" ] || { echo "unexpected stock boot sha256" >&2; exit 1; }
           LLVM_BIN="$(brew --prefix llvm)/bin"
           make -C . selector LLVM_BIN="$LLVM_BIN" AARCH64_CC="$LLVM_BIN/clang"
           python3 tools/build_dualboot_images.py \
