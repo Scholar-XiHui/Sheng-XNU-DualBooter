@@ -175,7 +175,7 @@ jobs:
           fi
           python3 tools/patch_unixnu_sheng.py "${args[@]}"
 
-      - name: add sheng-data-persist boot arg for macOS
+      - name: apply macOS AKS default and sheng-data-persist fixes
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -194,11 +194,24 @@ jobs:
               raise SystemExit("macOS kernel_args line not found")
           if '"sheng-data-persist=2"' not in lines[target]:
               lines[target] = lines[target].replace('"data-persist=2"', '"data-persist=2", "sheng-data-persist=2"', 1)
-              p.write_text("".join(lines))
+          # PR #307: normal Boot loads the persisted AKS identity read-only;
+          # fresh install Boot used aks-data-identity=2 during initialization.
+          if '"aks-data-identity=2"' in lines[target]:
+              lines[target] = lines[target].replace('"aks-data-identity=2"', '"aks-data-identity=1"', 1)
+          p.write_text("".join(lines))
           if 'sheng-data-persist=2' not in p.read_text():
               raise SystemExit("patch failed")
-          print("patched sheng-data-persist=2 for macOS")
+          if '"aks-data-identity=1"' not in lines[target]:
+              raise SystemExit("AKS identity default patch failed")
+          print("patched sheng-data-persist=2 and aks-data-identity=1 for macOS Boot")
           PY
+      - name: apply AppleKeyStore per-user keybag fixes
+        run: |
+          set -euo pipefail
+          git -C "$GITHUB_WORKSPACE/device" apply "$GITHUB_WORKSPACE/patches/unixnu-sheng-aks-caller-uid.patch"
+          git -C "$GITHUB_WORKSPACE/UniXNU/drivers/AppleKeyStoreState" apply "$GITHUB_WORKSPACE/patches/applekeystorestate-pr11.patch"
+          grep -q 'native_aks_caller_uid' "$GITHUB_WORKSPACE/device/package/KeyStoreProbe.cpp"
+          grep -q 'native_aks_user_passcode_kernel' "$GITHUB_WORKSPACE/UniXNU/drivers/AppleKeyStoreState/NativeKeyStoreKeybag.h"
       - name: select Xcode
         run: |
           XCODE_DEV=""
@@ -432,27 +445,6 @@ jobs:
             --selector firmware/selector/build/selector.bin \
             --output-dir dualboot-images \
             --patch-report "$PATCH_REPORT"
-
-      - name: build unixnu root image
-        if: inputs.os == 'macos'
-        env:
-          PART_GIB: ${{ inputs.macos_partition_gib }}
-        run: |
-          python3 tools/make_unixnu_root.py \
-            --unixnu "$GITHUB_WORKSPACE/UniXNU" \
-            --device "$GITHUB_WORKSPACE/device" \
-            --os macos-27 \
-            --partition-gib "$PART_GIB" \
-            --output "$GITHUB_WORKSPACE/unixnu-root.img"
-
-      - name: unixnu root image
-        if: inputs.os == 'macos'
-        uses: actions/upload-artifact@v4
-        with:
-          name: unixnu-root-${{ inputs.macos_partition_gib }}gi
-          retention-days: 1
-          if-no-files-found: error
-          path: unixnu-root.img
 
       - name: dual-boot images
         uses: actions/upload-artifact@v4
