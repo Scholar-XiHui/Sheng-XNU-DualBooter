@@ -213,6 +213,8 @@ jobs:
           grep -q 'native_aks_caller_uid' "$GITHUB_WORKSPACE/device/package/KeyStoreProbe.cpp"
           grep -q 'native_aks_user_passcode_kernel' "$GITHUB_WORKSPACE/UniXNU/drivers/AppleKeyStoreState/NativeKeyStoreEvents.cpp"
           grep -q 'setUserPasscode' "$GITHUB_WORKSPACE/UniXNU/drivers/AppleKeyStoreState/NativeKeyStoreKeybag.h"
+      - name: enable Linux AEA decryption in the IPSW helper
+        run: git -C UniXNU apply "$GITHUB_WORKSPACE/patches/linux-aea.patch"
       - name: restore cached Linux toolchain
         id: linux-tools-restore
         uses: actions/cache/restore@v4
@@ -232,6 +234,39 @@ jobs:
           UniXNU/scripts/linux/setup-toolchain.py --check "$TOOLCHAIN_ROOT"
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends llvm lld unifdef zstd
+          # macOS uses /usr/bin/aea to decrypt the IPSW OS DMG.  Linux uses
+          # blacktop's cross-platform ipsw CLI instead via a small CLI adapter.
+          IPSW_VERSION=3.1.763
+          curl -fsSL --retry 3 -o /tmp/ipsw_linux.tar.gz "https://github.com/blacktop/ipsw/releases/download/v${IPSW_VERSION}/ipsw_${IPSW_VERSION}_linux_x86_64.tar.gz"
+          mkdir -p /tmp/ipsw-bin
+          tar -xzf /tmp/ipsw_linux.tar.gz -C /tmp/ipsw-bin
+          sudo install -m 755 "$(find /tmp/ipsw-bin -maxdepth 1 -type f -name ipsw -print -quit)" /usr/local/bin/ipsw
+          ipsw version
+          sudo tee /usr/bin/aea >/dev/null <<'SH'
+          #!/bin/bash
+          set -euo pipefail
+          [ "${1:-}" = "decrypt" ] || { echo "unsupported aea operation" >&2; exit 2; }
+          shift
+          input=""
+          output=""
+          key=""
+          while [ "$#" -gt 0 ]; do
+            case "$1" in
+              -i) input="$2"; shift 2 ;;
+              -o) output="$2"; shift 2 ;;
+              -key-value) key="$2"; shift 2 ;;
+              *) shift ;;
+            esac
+          done
+          [ -n "$input" ] && [ -n "$output" ] && [ -n "$key" ]
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          ipsw fw aea "$input" -o "$tmp" --key-val "$key" >/dev/null
+          file="$(find "$tmp" -maxdepth 1 -type f -print -quit)"
+          [ -n "$file" ]
+          mv "$file" "$output"
+          SH
+          sudo chmod 755 /usr/bin/aea
           if ! command -v rustup >/dev/null 2>&1; then
             curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
           fi

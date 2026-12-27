@@ -1,0 +1,13 @@
+diff --git a/scripts/unixnu/ipsw.py b/scripts/unixnu/ipsw.py
+--- a/scripts/unixnu/ipsw.py
++++ b/scripts/unixnu/ipsw.py
+@@ -338,7 +338,7 @@ def decrypt_aea(path):
+                 and data.get('size') == out.stat().st_size:
+             return out
+-    if platform.system() != 'Darwin':
+-        raise Error(f'{path.name} is AEA encrypted; decrypting it needs macOS /usr/bin/aea')
++    if platform.system() not in ('Darwin', 'Linux'):
++        raise Error(f'{path.name} is AEA encrypted; decrypting it needs macOS /usr/bin/aea or Linux aea wrapper')
+     tool('aea', 'macOS /usr/bin/aea decrypts AEA disk images')
+     ipsw = tool('ipsw', 'the ipsw tool fetches the AEA key (brew install blacktop/tap/ipsw)')
+     log(f'ipsw: fetching the AEA key of {path.name}')
