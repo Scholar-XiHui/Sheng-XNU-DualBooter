@@ -211,7 +211,8 @@ jobs:
           git -C "$GITHUB_WORKSPACE/device" apply "$GITHUB_WORKSPACE/patches/unixnu-sheng-aks-caller-uid.patch"
           git -C "$GITHUB_WORKSPACE/UniXNU/drivers/AppleKeyStoreState" apply "$GITHUB_WORKSPACE/patches/applekeystorestate-pr11.patch"
           grep -q 'native_aks_caller_uid' "$GITHUB_WORKSPACE/device/package/KeyStoreProbe.cpp"
-          grep -q 'native_aks_user_passcode_kernel' "$GITHUB_WORKSPACE/UniXNU/drivers/AppleKeyStoreState/NativeKeyStoreKeybag.h"
+          grep -q 'native_aks_user_passcode_kernel' "$GITHUB_WORKSPACE/UniXNU/drivers/AppleKeyStoreState/NativeKeyStoreEvents.cpp"
+          grep -q 'setUserPasscode' "$GITHUB_WORKSPACE/UniXNU/drivers/AppleKeyStoreState/NativeKeyStoreKeybag.h"
       - name: select Xcode
         run: |
           XCODE_DEV=""
