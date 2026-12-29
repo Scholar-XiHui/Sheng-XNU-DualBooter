@@ -1,6 +1,6 @@
 name: package-dualboot
 # Adapted from UniXNU/UniXNU-sheng .github/workflows/package.yml
-# (2026-12-23 main, commit 7ef60815836d540da312697b89712956094d2a77) with a
+# (PR #360 head, commit 634f8aa239e65a7ee436aa79f3e31235641e379a) with a
 # user-selected macOS unixnu partition size and DualBooter combined images.
 # macos_partition_gib must be an integer >= 64 GiB; default is 128 GiB.
 
@@ -93,8 +93,8 @@ jobs:
             fi
           }
           UNIXNU_REF=$(resolve_ref "UniXNU/UniXNU" "$INPUT_UNIXNU_REF")
-          # UniXNU-sheng v1.0.2 companion pins.
-          NATIVEMETAL_REF=6e484f522ef620d1fa93a58a32f3f27ea054b43e
+          # PR #360 companion pins.
+          NATIVEMETAL_REF=19d7e705ad716b3659908a7bc2eb7536de0b65e0
           EFFECTIVE_PAGE="$PAGE_INPUT"
           case "$OS_INPUT" in
             macos)
@@ -131,11 +131,11 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@v4
-      - name: Check out UniXNU-sheng v1.0.2
+      - name: Check out UniXNU-sheng PR #360 head
         uses: actions/checkout@v4
         with:
-          repository: UniXNU/UniXNU-sheng
-          ref: v1.0.2
+          repository: s89287021/UniXNU-sheng
+          ref: 634f8aa239e65a7ee436aa79f3e31235641e379a
           path: device
           submodules: recursive
       - uses: actions/checkout@v4
@@ -345,6 +345,27 @@ jobs:
           fi
           scripts/package.sh "${args[@]}"
 
+      - name: PR #360 host validation
+        working-directory: device
+        run: |
+          python3 scripts/check-qsh-als-host.py | tee "$RUNNER_TEMP/check-qsh-als-host.log"
+          test "$(tail -n 1 "$RUNNER_TEMP/check-qsh-als-host.log")" = "PASS qsh_als: 436 checks"
+
+      - name: build ShengTabletUI userspace companion
+        working-directory: device
+        run: |
+          python3 scripts/build-tablet-ui.py build/sheng-tablet-ui
+          find build/sheng-tablet-ui -maxdepth 2 -type f | sort | tee "$RUNNER_TEMP/tablet-ui-files.txt"
+          test -x build/sheng-tablet-ui/ShengTabletUI.app/Contents/MacOS/ShengTabletUI
+
+      - name: upload ShengTabletUI userspace companion
+        uses: actions/upload-artifact@v4
+        with:
+          name: sheng-tablet-ui-app-A
+          retention-days: 1
+          if-no-files-found: error
+          path: device/build/sheng-tablet-ui/
+
       - uses: actions/cache/save@v4
         if: always() && steps.refs.outputs.uses_seed == 'true' && steps.data-cache.outputs.cache-hit != 'true' && hashFiles(format('{0}/runtime/data.dbr', steps.refs.outputs.work_dir)) != ''
         with:
@@ -407,27 +428,6 @@ jobs:
             --selector firmware/selector/build/selector.bin \
             --output-dir dualboot-images \
             --patch-report "$PATCH_REPORT"
-
-      - name: build unixnu root image
-        if: inputs.os == 'macos'
-        env:
-          PART_GIB: ${{ inputs.macos_partition_gib }}
-        run: |
-          python3 tools/make_unixnu_root.py \
-            --unixnu "$GITHUB_WORKSPACE/UniXNU" \
-            --device "$GITHUB_WORKSPACE/device" \
-            --os macos-27 \
-            --partition-gib "$PART_GIB" \
-            --output "$GITHUB_WORKSPACE/unixnu-root.img"
-
-      - name: unixnu root image
-        if: inputs.os == 'macos'
-        uses: actions/upload-artifact@v4
-        with:
-          name: unixnu-root-${{ inputs.macos_partition_gib }}gi
-          retention-days: 1
-          if-no-files-found: error
-          path: unixnu-root.img
 
       - name: dual-boot images
         uses: actions/upload-artifact@v4
